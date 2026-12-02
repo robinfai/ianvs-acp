@@ -27,7 +27,7 @@ jobs:
       FLUTTER_FRAMEWORK_REVISION: 058e0af2c2b57e369d905a03ac9748b0ebf543c6
     steps:
       - name: Check out source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: ianvs-acp
