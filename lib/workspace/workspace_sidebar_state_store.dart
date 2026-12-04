@@ -693,7 +693,7 @@ bool _deepJsonEquals(Object? left, Object? right) {
 
 Object? _cloneJsonValue(Object? value) => jsonDecode(jsonEncode(value));
 
-Map<String, Object?> _cloneObjectMap(Map value) {
+Map<String, Object?> _cloneObjectMap(Map<dynamic, dynamic> value) {
   return jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
 }
 

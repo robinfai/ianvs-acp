@@ -151,7 +151,10 @@ void main() {
       'nested': <String, Object?>{'leaf': true},
     }, budget: const acp.ChatInputBudget(maxCapabilityDepth: 2));
 
-    expect(capabilities.rawAgentCapabilities['nested'], isA<Map>());
+    expect(
+      capabilities.rawAgentCapabilities['nested'],
+      isA<Map<dynamic, dynamic>>(),
+    );
   });
 
   test('capability depth rejects the first container beyond the boundary', () {

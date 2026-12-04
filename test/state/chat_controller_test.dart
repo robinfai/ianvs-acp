@@ -10586,7 +10586,7 @@ void main() {
   });
 
   test('permission history limit must be positive at runtime', () {
-    final dynamic invalidLimit = 0;
+    final int invalidLimit = 0;
 
     expect(
       () => ChatController(

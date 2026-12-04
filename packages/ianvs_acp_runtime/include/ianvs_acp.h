@@ -1,4 +1,4 @@
-/* ianvs ACP C ABI v12. Implementation: rust/crates/ianvs-acp-ffi/src/lib.rs.
+/* ianvs ACP C ABI v13. Implementation: rust/crates/ianvs-acp-ffi/src/lib.rs.
  * Strings passed in are borrowed NUL-terminated UTF-8, valid for the call.
  * Returned strings are owned and must be freed with ianvs_acp_string_free.
  * Poll from one consumer only; never use a handle concurrently with free.
@@ -20,6 +20,7 @@ IanvsRuntime * ianvs_acp_runtime_new(void);
 void ianvs_acp_runtime_free(IanvsRuntime * runtime);
 bool ianvs_acp_start_agent(IanvsRuntime * runtime, const char * config_json);
 bool ianvs_acp_create_session(IanvsRuntime * runtime, const char * request_id, const char * cwd, const char * additional_directories_json);
+bool ianvs_acp_fork_session(IanvsRuntime * runtime, const char * request_id, const char * session_id, const char * cwd, const char * additional_directories_json);
 bool ianvs_acp_restore_session(IanvsRuntime * runtime, const char * request_id, const char * session_id, const char * cwd, const char * additional_directories_json, bool replay_history);
 bool ianvs_acp_list_sessions(IanvsRuntime * runtime, const char * request_id);
 bool ianvs_acp_close_session(IanvsRuntime * runtime, const char * request_id, const char * session_id);

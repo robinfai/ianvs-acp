@@ -1737,7 +1737,10 @@ final RegExp _permissionEnvironmentNamePattern = RegExp(
   r'^[A-Za-z_][A-Za-z0-9_]*$',
 );
 
-_PresentPermissionValue _firstPresentValue(Map? map, List<String> keys) {
+_PresentPermissionValue _firstPresentValue(
+  Map<dynamic, dynamic>? map,
+  List<String> keys,
+) {
   if (map == null) return const _PresentPermissionValue.absent();
   for (final key in keys) {
     if (map.containsKey(key)) {
@@ -1772,7 +1775,7 @@ String _stripInlineCode(String value) {
   return result;
 }
 
-String? _firstString(Map? map, List<String> keys) {
+String? _firstString(Map<dynamic, dynamic>? map, List<String> keys) {
   if (map == null) return null;
   for (final key in keys) {
     final value = map[key];
@@ -1781,7 +1784,7 @@ String? _firstString(Map? map, List<String> keys) {
   return null;
 }
 
-List<String> _firstStringList(Map? map, List<String> keys) {
+List<String> _firstStringList(Map<dynamic, dynamic>? map, List<String> keys) {
   if (map == null) return const <String>[];
   for (final key in keys) {
     final values = _stringList(map[key]);

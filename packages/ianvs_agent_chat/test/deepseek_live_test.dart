@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:ianvs_agent_core/ianvs_agent_core.dart';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,7 +79,7 @@ void main() {
         if (request != null && request.id != lastRequest) {
           lastRequest = request.id;
           approvals++;
-          session.resolvePermission(ChatPermissionDecision.allow);
+          unawaited(session.resolvePermission(ChatPermissionDecision.allow));
         }
       });
       await session.send('Use add_integers to add 7 and 11.');

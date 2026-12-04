@@ -459,7 +459,7 @@ class _PermissionDisplayProjectionBuilder {
   }
 
   Map<String, Object?>? _projectMap(
-    Map source, {
+    Map<dynamic, dynamic> source, {
     required int depth,
     required bool countUtf8,
     bool takeSelfNode = true,
@@ -520,7 +520,7 @@ class _PermissionDisplayProjectionBuilder {
       final read = _mapValue(source, key);
       if (!read.succeeded) return null;
       final raw = read.value;
-      Map? nested;
+      Map<dynamic, dynamic>? nested;
       var nestedCountsUtf8 = countUtf8;
       if (raw is Map) {
         nested = raw;
@@ -640,7 +640,7 @@ class _PermissionDisplayProjectionBuilder {
     return _fail();
   }
 
-  bool _containsOnlyRecognizedKeys(Map source) {
+  bool _containsOnlyRecognizedKeys(Map<dynamic, dynamic> source) {
     late final Iterator<Object?> iterator;
     try {
       iterator = source.keys.cast<Object?>().iterator;
@@ -675,7 +675,7 @@ class _PermissionDisplayProjectionBuilder {
     }
   }
 
-  bool? _mapContainsKey(Map source, String key) {
+  bool? _mapContainsKey(Map<dynamic, dynamic> source, String key) {
     try {
       return source.containsKey(key);
     } on Object {
@@ -684,7 +684,10 @@ class _PermissionDisplayProjectionBuilder {
     }
   }
 
-  ({bool succeeded, Object? value}) _mapValue(Map source, String key) {
+  ({bool succeeded, Object? value}) _mapValue(
+    Map<dynamic, dynamic> source,
+    String key,
+  ) {
     try {
       return (succeeded: true, value: source[key]);
     } on Object {
@@ -1051,7 +1054,9 @@ class _PermissionCommandContainer {
   final bool sawArgsEvidence;
 }
 
-_PermissionCommandContainer _resolvePermissionCommandContainer(Map? source) {
+_PermissionCommandContainer _resolvePermissionCommandContainer(
+  Map<dynamic, dynamic>? source,
+) {
   if (source == null) {
     return const _PermissionCommandContainer(
       command: null,
@@ -1062,7 +1067,7 @@ _PermissionCommandContainer _resolvePermissionCommandContainer(Map? source) {
       sawArgsEvidence: false,
     );
   }
-  final sources = <Map>[source];
+  final sources = <Map<dynamic, dynamic>>[source];
   var malformed = false;
   for (final key in <String>[
     ..._permissionRawInputKeys,

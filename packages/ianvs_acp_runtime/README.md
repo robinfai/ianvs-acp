@@ -18,9 +18,9 @@ fixture agent, and native build/signing scripts. It has no Flutter dependency.
 | Full package verification | `tool/verify.sh` |
 | C header | `include/ianvs_acp.h` |
 | CLI example | `example/local_chat.dart` |
-| C ABI | **12**, `libianvs_acp_ffi.dylib`; incompatible versions are rejected |
+| C ABI | **13**, `libianvs_acp_ffi.dylib`; incompatible versions are rejected |
 | Event schema | **5**, independent of the ABI and ACP wire version |
-| ACP Rust SDK | `agent-client-protocol = 2.1.0` in development source; stable ACP v1 wire protocol |
+| ACP Rust SDK | `agent-client-protocol = 2.1.0` in development source; ACP v1 with negotiated experimental `session/fork` |
 
 The runtime and its sibling `ianvs_agent_core` are developed together in this
 workspace. Breaking changes update Dart, Rust, FFI and both hosts together.
@@ -87,7 +87,7 @@ process or tools. Permission requests from the agent are still surfaced. Local
 ACP is for the macOS host with App Sandbox disabled, matching ianvs-acp. Do not
 load or start this runtime on iOS or web.
 
-## ABI v12 event contract
+## ABI v13 event contract
 
 Every event is a flattened JSON envelope: `schemaVersion: 5`, positive strictly
 increasing `sequence` (per runtime), and snake_case `type`. Field names are

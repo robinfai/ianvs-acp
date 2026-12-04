@@ -1,6 +1,6 @@
 # 兼容处理与清理维护方案
 
-Updated: 2026-09-10. Historical cleanup baseline: `b9297f5`; current runtime contract: FFI ABI v11.
+Updated: 2026-12-04. Historical cleanup baseline: `b9297f5`; current runtime contract: FFI ABI v13 / event schema v5.
 
 本记录承接[上一轮清理验收](cleanup-acceptance-2026-09-09.md)，区分本次已清理内容、仍有必要的处理，以及需要先收缩契约才能退役的分支。当前产品事实以[产品能力](product_capabilities.md)和[运行时架构](runtime_architecture.md)为准。下列保留项仍是维护参考；实施与测试部分固定记录 2026-09-09 阶段。文档校准发现的“越界读取”开关接线缺口已在后续 ABI v11 修复，见下文；其他产品决策仍在[人工后续项](manual_followups.md)维护。
 
@@ -83,9 +83,7 @@ macOS Debug 构建和重启通过。真实 Pi 在当前项目目录创建新会�
 
 ### 5. Merman 原生修正和根直接依赖
 
-**原因：** lockfile 仍固定 Merman 0.7.0，主应用与独立 example 的 CocoaPods 和动态库修正脚本仍是现行打包方案。根 Dart 虽无直接 import，不能据此证明可以删除原生集成。
-
-**后续：** 两个动作分开处理：先尝试仅移除根 `merman` 声明，由聊天包提供传递依赖，验证生成插件列表和 bundle 后再落地；另行评估 Merman 升级，只有新版本实际不再需要修正时才删除脚本/SPM 禁用配置。无需为了清理而升级第三方库。
+根应用通过 `ianvs_mermaid` 引入 Merman 0.7.0。macOS 发布校验检查嵌入的 dylib、install name 与签名；Flutter 3.44.8 还报告 irondash_engine_context 和 super_native_extensions 缺少 macOS SPM 支持。保留 CocoaPods，并以插件可解析、原生渲染和发布包验证通过作为迁移条件。
 
 **验收：** 根和 example 各自重新解析依赖、构建 macOS 应用；运行 `make verify-macos`，实际打开包含 Mermaid 的页面。检查 dylib 路径、双架构与签名闭包；仅 `flutter analyze` 通过不足以移除原生修正。
 
@@ -117,19 +115,11 @@ macOS Debug 构建和重启通过。真实 Pi 在当前项目目录创建新会�
 
 ### 9. 非并发客户端兼容
 
-**原因：** 生产 `RustAcpAgentClient` 支持会话并发；Fake 和注入客户端仍可只支持全局取消。`_blockedByBusyLegacyRuntime` 目前保护这些实现。直接删除保护，却保留 `cancelSession → cancel()`，可能取消其他会话。
+ACP 的提示和取消均带 sessionId。生产 Rust 客户端按会话并行处理；同一会话已有活动回合时拒绝重复提示。共享适配器对仅支持单任务的注入客户端串行准入，并防止另一个会话的取消请求调用底层全局取消。界面保留忙碌反馈。
 
-**后续：** 先让内部客户端契约强制会话定向取消，并改造 Fake 的并发提示/取消实现；明确是否继续支持非并发注入客户端。若保留，把单会话适配限制封装在适配器中；若退役，再删除 app 中旧分支与专用 legacy 测试。
+### 10. 协议 session/fork
 
-**退役条件：** 不存在可以工作但只支持全局取消的注入实现；并发会话、模板 recipe 隔离、权限路由、关闭和取消测试通过。仍然需要的忙碌保护不能按名称一并删除。
-
-### 10. 协议 session/fork 整条实现链
-
-**原因：** 生产 Rust 客户端不提供 fork，但接口、controller、租约池、Fake 和菜单测试仍表达该能力。删除整链是内部契约收缩，超出无引用参数删除；不能把这条链与 Git worktree 新建空会话混为一谈。
-
-**后续：** 若明确不保留协议 fork，按“菜单动作 → controller → pool/client 接口 → Fake/测试”整组退役，保留 worktree＋空会话路径。若将来实现，必须先在 Rust 有界命令和运行时能力交集中建立支持，再恢复上层入口。
-
-**退役条件：** 所有调用者完成迁移；新建 worktree 不复制原会话历史；普通会话创建、恢复、关闭、删除和权限隔离回归通过。不能只删除不支持的异常，让调用静默成功。
+2026-12-04：Rust 运行时启用 SDK 的 `unstable_session_fork`。只有 Agent 在初始化时声明 fork 能力，客户端才发送请求，并按返回的新会话 ID 注册工作目录及设置。新建 Git worktree 后开始空会话仍是独立操作。
 
 ### 11. live usage/session-info 的宿主消费
 

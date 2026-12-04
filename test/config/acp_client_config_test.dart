@@ -153,7 +153,7 @@ void main() {
       ],
       'session_templates': {
         'inherit': {'name': 'Inherit'},
-        'isolated': {'name': 'Isolated', 'mcp_servers': []},
+        'isolated': {'name': 'Isolated', 'mcp_servers': <Object?>[]},
       },
     });
 
@@ -182,7 +182,7 @@ void main() {
         },
       },
       'session_templates': {
-        'isolated': {'name': 'Isolated', 'mcp_servers': []},
+        'isolated': {'name': 'Isolated', 'mcp_servers': <Object?>[]},
       },
     });
 
@@ -211,7 +211,7 @@ void main() {
         {'name': 'reviewer', 'command': '/usr/local/bin/reviewer-mcp'},
       ],
       'session_templates': {
-        'isolated': {'name': 'Isolated', 'mcp_servers': []},
+        'isolated': {'name': 'Isolated', 'mcp_servers': <Object?>[]},
       },
     });
     expect(

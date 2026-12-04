@@ -1,6 +1,6 @@
 # Shift 产品能力
 
-Updated: 2026-09-10. Runtime contract: FFI ABI v11.
+Updated: 2026-12-04. Runtime contract: FFI ABI v13 / event schema v5.
 
 Shift 的含义是“切换工作方式，把任务交给 Agent”。它是 Ianvs 产品族中的
 工作区与本地 ACP 会话应用，产品命名和兼容标识见[项目 README](../README.md)。
@@ -30,9 +30,9 @@ and the reusable chat package has its own
   MCP or provider boundaries use isolated runtimes.
 - Recover registered sessions after a recoverable local agent-process restart.
 
-The production Rust client does not implement `session/fork`. The application
-therefore does not present conversation fork as an available local ACP
-operation, even if an Agent advertises it.
+Agents advertising `sessionCapabilities.fork` can branch an existing conversation
+using `session/fork`. Shift uses the new session ID returned by the agent.
+Cancellation targets the active turn in the specified session.
 
 ## Conversation and negotiated state
 
@@ -113,7 +113,6 @@ The production application keeps these operations unavailable and reports the
 reason instead of opening a Flutter compatibility transport:
 
 - WebSocket and HTTP/SSE ACP agent transports;
-- ACP `session/fork`;
 - MCP-over-ACP (`type: "acp"` MCP entries may be preserved while editing old
   configuration, but cannot start a production runtime);
 - generic raw JSON-RPC, extension requests, and experimental protocol methods;

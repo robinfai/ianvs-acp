@@ -17,7 +17,7 @@ void main() {
           ({
             String name,
             int invalidValue,
-            acp.TransportByteBudget Function(dynamic value) create,
+            acp.TransportByteBudget Function(int value) create,
           })
         >[
           (
@@ -40,7 +40,7 @@ void main() {
     for (final testCase in cases) {
       expect(
         () {
-          final dynamic budget = testCase.create(testCase.invalidValue);
+          final budget = testCase.create(testCase.invalidValue);
           budget.validate();
         },
         throwsA(
@@ -58,7 +58,7 @@ void main() {
   });
 
   test('direct SSE decoding validates its byte budget', () async {
-    final dynamic invalidLineBytes = 0;
+    final int invalidLineBytes = 0;
 
     await expectLater(
       acp.decodeBoundedSse(
@@ -81,7 +81,7 @@ void main() {
           ({
             String name,
             Duration invalidValue,
-            NoRedirectMcpHttpTransport Function(dynamic value) create,
+            NoRedirectMcpHttpTransport Function(Duration value) create,
           })
         >[
           (
@@ -120,7 +120,7 @@ void main() {
   });
 
   test('MCP HTTP transport validates its byte budget at runtime', () {
-    final dynamic invalidEventBytes = 0;
+    final int invalidEventBytes = 0;
 
     expect(
       () => NoRedirectMcpHttpTransport(
@@ -841,6 +841,8 @@ void main() {
       await transport.send(
         const mcp.JsonRpcNotification(method: 'test/open-sse'),
       );
+      // The finally block closes every server response in openResponses.
+      // ignore: close_sinks
       final response = await sseResponse.future.timeout(
         const Duration(seconds: 1),
       );

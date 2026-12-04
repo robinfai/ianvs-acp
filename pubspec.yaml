@@ -21,10 +21,13 @@ dependencies:
     sdk: flutter
 
   file_picker: ^10.2.0
-  flutter_markdown_plus: ^1.0.7
+  flutter_markdown_plus: ^1.0.12
   mcp_dart: ^1.3.0
   ianvs_terminal_core:
-    path: ../ianvs-terminal/packages/ianvs_terminal_core
+    git:
+      url: https://github.com/robinfai/ianvs-terminal.git
+      ref: 2fbf85aae1c4db45231d675b251925e1edf0f9ad
+      path: packages/ianvs_terminal_core
   mime: ^2.0.0
   ianvs_mermaid:
     path: packages/ianvs_mermaid
@@ -45,7 +48,8 @@ dev_dependencies:
 
 flutter:
   config:
-    # Merman 0.7.0 uses CocoaPods; see packages/ianvs_agent_chat/README.md.
+    # The macOS bundle embeds the Merman pod dylib. irondash_engine_context
+    # and super_native_extensions also require CocoaPods on this toolchain.
     enable-swift-package-manager: false
 
   uses-material-design: true

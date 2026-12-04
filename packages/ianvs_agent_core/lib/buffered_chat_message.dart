@@ -462,7 +462,7 @@ int projectionEstimateChatMetadataRetainedBytes(
 int _estimateContentBlockMetadataRetainedBytes(
   acp.ChatRetainedSizeEstimator estimator,
   Map<String, Object?> metadata,
-  List contentBlocks,
+  List<dynamic> contentBlocks,
 ) {
   var retained = projectionAddRetainedListHostBytes(
     _contentBlockMetadataHostRetainedBytes,

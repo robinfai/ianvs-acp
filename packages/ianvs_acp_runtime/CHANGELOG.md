@@ -1,3 +1,7 @@
+## Unreleased
+
+- Add negotiated ACP v1 `session/fork` through C ABI 13. Hosts must rebuild the native library with the matching Dart bindings. Event schema stays at v5.
+
 ## 0.2.0
 
 - Keep Rust macros and the FFI library unstripped so older toolchains can build

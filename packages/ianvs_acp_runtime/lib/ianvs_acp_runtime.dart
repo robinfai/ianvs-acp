@@ -1,4 +1,4 @@
-/// Shared local ACP runtime: C ABI v12, event schema v5.
+/// Shared local ACP runtime: C ABI v13, event schema v5.
 library;
 
 export 'src/ianvs_acp_native.dart';

@@ -286,19 +286,37 @@ final class RustAcpAgentClient implements AcpAgentClient {
   Future<AgentSession> createSession({
     required String cwd,
     List<String> additionalDirectories = const <String>[],
+  }) => _openSession(cwd, additionalDirectories);
+
+  Future<AgentSession> _openSession(
+    String cwd,
+    List<String> additionalDirectories, {
+    String? forkFrom,
   }) async {
     await connect();
+    if (forkFrom != null && _capabilities?.session.fork != true) {
+      throw UnsupportedError('Agent does not advertise session/fork.');
+    }
     final directories = _additionalDirectoriesForRequest(additionalDirectories);
     final requestId = _requestId('create');
     final completer = Completer<AgentSession>();
     _pendingCreates[requestId] = completer;
     _createContexts[requestId] = (cwd: cwd, additionalDirectories: directories);
     try {
-      _runtimeInstance.createSession(
-        requestId: requestId,
-        cwd: cwd,
-        additionalDirectories: directories,
-      );
+      if (forkFrom != null) {
+        _runtimeInstance.forkSession(
+          requestId: requestId,
+          sessionId: forkFrom,
+          cwd: cwd,
+          additionalDirectories: directories,
+        );
+      } else {
+        _runtimeInstance.createSession(
+          requestId: requestId,
+          cwd: cwd,
+          additionalDirectories: directories,
+        );
+      }
     } on Object {
       _pendingCreates.remove(requestId);
       _createContexts.remove(requestId);
@@ -587,7 +605,7 @@ final class RustAcpAgentClient implements AcpAgentClient {
     required String sessionId,
     required String cwd,
     List<String> additionalDirectories = const <String>[],
-  }) => _unsupported('forkSession');
+  }) => _openSession(cwd, additionalDirectories, forkFrom: sessionId);
 
   @override
   Future<List<ChatConfigOption>> setConfigOption({
@@ -763,8 +781,7 @@ final class RustAcpAgentClient implements AcpAgentClient {
           _promptStreams.values.single.add(statusEvent);
         }
       case IanvsRuntimeEventType.terminalAttached:
-        final output = _promptStreams[event.data['sessionId'] as String?];
-        output?.add(
+        _promptStreams[event.data['sessionId'] as String?]?.add(
           AgentEvent(
             type: AgentEventType.status,
             text: 'Terminal attached.',
@@ -778,8 +795,7 @@ final class RustAcpAgentClient implements AcpAgentClient {
           ),
         );
       case IanvsRuntimeEventType.terminalOutput:
-        final output = _promptStreams[event.data['sessionId'] as String?];
-        output?.add(
+        _promptStreams[event.data['sessionId'] as String?]?.add(
           AgentEvent(
             type: AgentEventType.status,
             text: event.data['data'] as String? ?? '',
@@ -791,9 +807,8 @@ final class RustAcpAgentClient implements AcpAgentClient {
           ),
         );
       case IanvsRuntimeEventType.terminalExited:
-        final output = _promptStreams[event.data['sessionId'] as String?];
         final exit = _objectMap(event.data['exit']);
-        output?.add(
+        _promptStreams[event.data['sessionId'] as String?]?.add(
           AgentEvent(
             type: AgentEventType.status,
             text: 'Terminal exited.',
@@ -806,8 +821,7 @@ final class RustAcpAgentClient implements AcpAgentClient {
           ),
         );
       case IanvsRuntimeEventType.terminalReleased:
-        final output = _promptStreams[event.data['sessionId'] as String?];
-        output?.add(
+        _promptStreams[event.data['sessionId'] as String?]?.add(
           AgentEvent(
             type: AgentEventType.status,
             text: 'Terminal released.',
@@ -1104,9 +1118,7 @@ final class RustAcpAgentClient implements AcpAgentClient {
           (_restoreStreamEventCounts[sessionId] ?? 0) + 1;
       return;
     }
-    final output = _promptStreams[sessionId];
-    if (output == null) return;
-    output.add(event);
+    _promptStreams[sessionId]?.add(event);
     if (update['kind'] == 'turn_completed') _finishPrompt(sessionId);
   }
 
@@ -1226,7 +1238,7 @@ final class RustAcpAgentClient implements AcpAgentClient {
 
   void _handlePermissionRequest(Map<String, Object?> value) {
     final choices = (value['options'] as List? ?? const <Object?>[])
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map(
           (raw) => ChatPermissionChoice(
             optionId: raw['optionId'] as String? ?? '',
@@ -1506,6 +1518,8 @@ final class RustAcpAgentClient implements AcpAgentClient {
         'sessionCapabilities': <String, Object?>{
           if (projection['listSessions'] == true)
             'list': const <String, Object?>{},
+          if (projection['forkSession'] == true)
+            'fork': const <String, Object?>{},
           if (projection['resumeSession'] == true)
             'resume': const <String, Object?>{},
           if (projection['closeSession'] == true)
@@ -1723,15 +1737,6 @@ final class RustAcpAgentClient implements AcpAgentClient {
   void _ensureConnected() {
     _ensureOpen();
     if (!_connected) throw StateError('Rust ACP client is not connected.');
-  }
-
-  Future<T> _unsupported<T>(String operation) {
-    return Future<T>.error(
-      UnsupportedError(
-        '$operation is not yet owned by ianvs-acp-core and will not open a '
-        'parallel protocol connection.',
-      ),
-    );
   }
 }
 

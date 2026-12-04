@@ -21,12 +21,12 @@ extension _SettingsPageLayout on _AgentConfigDialogState {
       builder: (context, _) => PopScope(
         canPop: _allowPop || (!_hasChanges && !_saving),
         onPopInvokedWithResult: (didPop, result) {
-          if (!didPop && !_saving) _requestClose();
+          if (!didPop && !_saving) unawaited(_requestClose());
         },
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () {
-              if (_canSave) _save(context);
+              if (_canSave) unawaited(_save(context));
             },
             const SingleActivator(LogicalKeyboardKey.escape): () =>
                 _requestClose(),

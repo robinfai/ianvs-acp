@@ -70,6 +70,36 @@ void main() {
     expect(underlying.disposeCount, 1);
   });
 
+  test(
+    'non-concurrent client keeps its active reservation on rejection',
+    () async {
+      final underlying = _HangingPromptAgentClient();
+      final pool = SessionScopedAgentClientPool(underlying);
+      final first = pool.acquire();
+      final second = pool.acquire();
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      await first.connect();
+      final a = await first.createSession(cwd: '/workspace/a');
+      final b = await second.createSession(cwd: '/workspace/b');
+      final active = first
+          .sendPrompt(sessionId: a.id, prompt: 'hold')
+          .drain<void>();
+      await expectLater(
+        first.sendPrompt(sessionId: a.id, prompt: 'duplicate'),
+        emitsError(isStateError),
+      );
+      await expectLater(
+        second.sendPrompt(sessionId: b.id, prompt: 'overlap'),
+        emitsError(isStateError),
+      );
+      await second.cancelSession(sessionId: b.id);
+      expect(underlying.cancelledSessionIds, isEmpty);
+      await first.cancelSession(sessionId: a.id);
+      await active;
+    },
+  );
+
   test('controller disposal completes for a pooled lease', () async {
     final underlying = _TrackingAgentClient();
     final controller = ChatController(

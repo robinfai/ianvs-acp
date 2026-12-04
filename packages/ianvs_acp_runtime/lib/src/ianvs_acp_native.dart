@@ -24,6 +24,14 @@ abstract interface class IanvsAcpNativeApi {
     required List<String> additionalDirectories,
   });
 
+  bool forkSession(
+    Object runtime, {
+    required String requestId,
+    required String sessionId,
+    required String cwd,
+    required List<String> additionalDirectories,
+  });
+
   bool restoreSession(
     Object runtime, {
     required String requestId,
@@ -162,9 +170,9 @@ final class IanvsRustRuntime {
     });
   }
 
-  // ABI 12 requires environment policy and bounded prompt result metadata.
+  // ABI 13 adds the negotiated session/fork operation.
   // Reject old libraries rather than silently weakening host isolation.
-  static const int expectedFfiVersion = 12;
+  static const int expectedFfiVersion = 13;
   static const int maxNativeEventsPerPoll = 4096;
   static const int maxNativeBytesPerPoll = 64 * 1024 * 1024;
   static const int _backgroundDecodeThresholdBytes = 128 * 1024;
@@ -267,6 +275,25 @@ final class IanvsRustRuntime {
         additionalDirectories: additionalDirectories,
       ),
       'createSession',
+    );
+  }
+
+  void forkSession({
+    required String requestId,
+    required String sessionId,
+    required String cwd,
+    List<String> additionalDirectories = const <String>[],
+  }) {
+    _ensureOpen();
+    _check(
+      _native.forkSession(
+        _runtime,
+        requestId: requestId,
+        sessionId: sessionId,
+        cwd: cwd,
+        additionalDirectories: additionalDirectories,
+      ),
+      'forkSession',
     );
   }
 
@@ -539,6 +566,12 @@ final class FfiIanvsAcpNativeApi implements IanvsAcpNativeApi {
     _version = _library.lookupFunction<Uint32 Function(), int Function()>(
       'ianvs_acp_ffi_version',
     );
+    final actual = _version();
+    if (actual != IanvsRustRuntime.expectedFfiVersion) {
+      throw StateError(
+        'Unsupported ianvs ACP FFI version $actual; expected ${IanvsRustRuntime.expectedFfiVersion}.',
+      );
+    }
     _runtimeNew = _library
         .lookupFunction<Pointer<Void> Function(), Pointer<Void> Function()>(
           'ianvs_acp_runtime_new',
@@ -568,6 +601,23 @@ final class FfiIanvsAcpNativeApi implements IanvsAcpNativeApi {
             Pointer<Utf8>,
           )
         >('ianvs_acp_create_session');
+    _forkSession = _library
+        .lookupFunction<
+          Bool Function(
+            Pointer<Void>,
+            Pointer<Utf8>,
+            Pointer<Utf8>,
+            Pointer<Utf8>,
+            Pointer<Utf8>,
+          ),
+          bool Function(
+            Pointer<Void>,
+            Pointer<Utf8>,
+            Pointer<Utf8>,
+            Pointer<Utf8>,
+            Pointer<Utf8>,
+          )
+        >('ianvs_acp_fork_session');
     _restoreSession = _library
         .lookupFunction<
           Bool Function(
@@ -756,6 +806,14 @@ final class FfiIanvsAcpNativeApi implements IanvsAcpNativeApi {
     Pointer<Utf8>,
     Pointer<Utf8>,
     Pointer<Utf8>,
+  )
+  _forkSession;
+  late final bool Function(
+    Pointer<Void>,
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    Pointer<Utf8>,
     bool,
   )
   _restoreSession;
@@ -837,6 +895,29 @@ final class FfiIanvsAcpNativeApi implements IanvsAcpNativeApi {
       jsonEncode(additionalDirectories),
       (request, directory, additional) =>
           _createSession(_pointer(runtime), request, directory, additional),
+    );
+  }
+
+  @override
+  bool forkSession(
+    Object runtime, {
+    required String requestId,
+    required String sessionId,
+    required String cwd,
+    required List<String> additionalDirectories,
+  }) {
+    return _withFourUtf8(
+      requestId,
+      sessionId,
+      cwd,
+      jsonEncode(additionalDirectories),
+      (request, session, directory, additional) => _forkSession(
+        _pointer(runtime),
+        request,
+        session,
+        directory,
+        additional,
+      ),
     );
   }
 

@@ -309,7 +309,10 @@ void main() {
       expect(capabilities?['closeSession'], isTrue);
       expect(capabilities?['deleteSession'], isTrue);
       expect(capabilities?['logout'], isTrue);
-      expect((capabilities?['authMethods'] as List).single, isA<Map>());
+      expect(
+        (capabilities?['authMethods'] as List).single,
+        isA<Map<dynamic, dynamic>>(),
+      );
 
       final catalog = _nextWhere(
         iterator,

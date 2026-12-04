@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:ianvs_design/ianvs_design.dart';
@@ -150,9 +151,11 @@ void main() {
     await nextController.newSession();
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(Scaffold).first);
-    showDialog<void>(
-      context: context,
-      builder: (_) => SessionSettingsDialog(controller: nextController),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => SessionSettingsDialog(controller: nextController),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5));

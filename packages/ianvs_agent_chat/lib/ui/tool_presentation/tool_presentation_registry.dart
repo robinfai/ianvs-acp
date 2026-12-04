@@ -508,7 +508,7 @@ Map<String, Object?> _objectMap(Object? value) {
 List<Map<String, Object?>> _mapList(Object? value) {
   if (value is! List) return const [];
   return value
-      .whereType<Map>()
+      .whereType<Map<dynamic, dynamic>>()
       .map((entry) {
         if (entry is Map<String, Object?>) return entry;
         return entry.map((key, value) => MapEntry(key.toString(), value));

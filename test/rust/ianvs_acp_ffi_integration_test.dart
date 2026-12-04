@@ -70,6 +70,62 @@ void main() {
     timeout: const Timeout(Duration(seconds: 20)),
   );
 
+  test(
+    'negotiated fork returns a distinct session over the same Rust connection',
+    () async {
+      final client = RustAcpAgentClient(
+        agentName: 'fork-fixture',
+        envOverrides: const {
+          'IANVS_FIXTURE_PROMPT_ATTACHMENTS': '1',
+          'IANVS_FIXTURE_RESPONSE_DELAY_MS': '1500',
+        },
+        agentCommand: agentPath,
+        runtime: IanvsRustRuntime(
+          native: FfiIanvsAcpNativeApi.open(libraryPath: libraryPath),
+        ),
+      );
+      addTearDown(client.dispose);
+      await client.connect();
+      final parent = await client.createSession(cwd: Directory.systemTemp.path);
+      final child = await client.forkSession(
+        sessionId: parent.id,
+        cwd: Directory.systemTemp.path,
+      );
+      expect(child.id, 'fixture-fork');
+      expect(child.id, isNot(parent.id));
+      final parentStarted = Completer<void>();
+      final childStarted = Completer<void>();
+      Future<Object?> runTurn(String id, Completer<void> started) async {
+        Object? reason;
+        await for (final event in client.sendPrompt(
+          sessionId: id,
+          prompt: 'continue',
+        )) {
+          if (event.text == 'content:text' && !started.isCompleted) {
+            started.complete();
+          }
+          reason = event.metadata['stopReason'] ?? reason;
+        }
+        return reason;
+      }
+
+      final parentTurn = runTurn(parent.id, parentStarted);
+      final childTurn = runTurn(child.id, childStarted);
+      await Future.wait([
+        parentStarted.future,
+        childStarted.future,
+      ]).timeout(const Duration(seconds: 5));
+      await client.cancelSession(sessionId: child.id);
+      expect(await childTurn, 'cancelled');
+      expect(await parentTurn, 'endTurn');
+      await client.closeSession(sessionId: child.id);
+      await client.closeSession(sessionId: parent.id);
+    },
+    skip: artifactsAvailable
+        ? false
+        : 'Requires compiled fixture and FFI library.',
+  );
+
   testWidgets(
     'saved application outside-read policy reaches Rust and still requires permission',
     (tester) async {

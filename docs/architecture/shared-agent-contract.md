@@ -1,8 +1,7 @@
 # Shared agent contract
 
 Implemented on 2026-10-28 for the ACP and Terminal hosts. Packages are maintained
-under `ianvs-acp/packages`; both repositories use sibling path dependencies during
-development. Breaking changes update all consumers; no legacy model aliases or
+under `ianvs-acp/packages`; the ACP host pins Terminal core by Git revision. Breaking changes update all consumers; no legacy model aliases or
 application native re-export wrappers remain.
 
 ## Dependency and state ownership
@@ -53,7 +52,7 @@ consume native commands/events and shared core primitives directly.
 
 ## Native control contract
 
-- C ABI **12**, event schema **5**, ACP wire **v1**. Build matching native and Dart
+- C ABI **13**, event schema **5**, ACP wire **v1**. Build matching native and Dart
   sources. SDK package major versions do not imply a wire upgrade.
 - `startAgent` requires `AcpEnvironmentPolicy.replace` or `inheritAndOverride`.
   Replace clears inherited environment before applying the supplied map.
@@ -99,9 +98,9 @@ local ACP and native Mermaid mobile execution are not claimed.
 
 ## Development and verification
 
-The ACP app consumes `../ianvs-terminal/packages/ianvs_terminal_core`, whose
-maintained source disables stripping that produces malformed Mach-O libraries on
-the current linker. No temporary dependency override remains. CI checks out both
-repositories as siblings; `tool/flutter_workspace.sh` includes core and Mermaid.
+The ACP app resolves Terminal core from its pinned Git subdirectory. The
+package includes its native sources and linker settings. Local development can
+override this dependency as described in the [README](../../README.md).
+CI uses the same lockfile as local builds.
 
 See [verification.md](verification.md) for commands, results and validation limits.

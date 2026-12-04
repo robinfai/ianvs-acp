@@ -211,7 +211,7 @@ class LlmChatSession extends ChatSession implements ChatSubmissionSession {
           final choices = chunk['choices'];
           if (choices is! List || choices.isEmpty) continue;
           final choice = choices
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .where((c) => c['index'] == 0)
               .firstOrNull;
           if (choice == null) continue;

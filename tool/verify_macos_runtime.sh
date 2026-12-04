@@ -30,11 +30,11 @@ int main(int argc, char **argv) {
   }
   uint32_t actual = version();
   dlclose(library);
-  if (actual != 12) {
-    fprintf(stderr, "error: ACP runtime ABI is %u, expected 12\n", actual);
+  if (actual != 13) {
+    fprintf(stderr, "error: ACP runtime ABI is %u, expected 13\n", actual);
     return 1;
   }
-  puts("macOS runtime load verification passed (host architecture, ABI 12)");
+  puts("macOS runtime load verification passed (host architecture, ABI 13)");
   return 0;
 }
 C

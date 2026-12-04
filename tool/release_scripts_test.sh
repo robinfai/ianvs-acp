@@ -390,7 +390,8 @@ assert_static_release_contract() {
   grep -q 'flutter_macos_arm64_3[.]44[.]8-stable[.]zip' "${workflow}"
   grep -q 'c3d6fe95078f7001d947a31d42527de91d5bfe62e4cf444a1493a2e8f1fb199d' \
     "${workflow}"
-  grep -q 'ref: 2fbf85aae1c4db45231d675b251925e1edf0f9ad' "${workflow}"
+  grep -q 'ref: 2fbf85aae1c4db45231d675b251925e1edf0f9ad' "${root}/pubspec.yaml"
+  grep -q 'resolved-ref: "2fbf85aae1c4db45231d675b251925e1edf0f9ad"' "${root}/pubspec.lock"
   grep -q 'curl --fail' "${workflow}"
   grep -q -- "--proto '=https'" "${workflow}"
   grep -q -- '--retry 5' "${workflow}"
@@ -424,13 +425,13 @@ assert_runtime_loader_checks() {
     exit 1
   fi
 
-  for abi in 11 12; do
+  for abi in 12 13; do
     printf '#include <stdint.h>\nuint32_t ianvs_acp_ffi_version(void) { return %s; }\n' "${abi}" \
       | /usr/bin/xcrun clang -x c -dynamiclib -o "${fixture_library}" -
     if sh "${loader}" "${fixture_library}" >/dev/null 2>&1; then
-      test "${abi}" -eq 12
+      test "${abi}" -eq 13
     else
-      test "${abi}" -eq 11
+      test "${abi}" -eq 12
     fi
   done
 }

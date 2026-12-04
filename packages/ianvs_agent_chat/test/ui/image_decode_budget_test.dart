@@ -882,7 +882,7 @@ void main() {
         cancellation: ChatImageDecodeCancellationSource(),
       );
       var replacementGranted = false;
-      replacementFuture.then((_) => replacementGranted = true);
+      unawaited(replacementFuture.then((_) => replacementGranted = true));
       await _flushAsync();
       expect(replacementGranted, isFalse);
 
@@ -1237,7 +1237,7 @@ void main() {
           cancellation: ChatImageDecodeCancellationSource(),
         );
         var secondGranted = false;
-        secondFuture.then((_) => secondGranted = true);
+        unawaited(secondFuture.then((_) => secondGranted = true));
 
         await _flushAsync();
         expect(secondGranted, isFalse);
@@ -1277,7 +1277,7 @@ void main() {
           cancellation: ChatImageDecodeCancellationSource(),
         );
         var thirdGranted = false;
-        thirdFuture.then((_) => thirdGranted = true);
+        unawaited(thirdFuture.then((_) => thirdGranted = true));
         await _flushAsync();
         expect(thirdGranted, isFalse);
 

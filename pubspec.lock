@@ -359,9 +359,11 @@ packages:
   ianvs_terminal_core:
     dependency: "direct main"
     description:
-      path: "../ianvs-terminal/packages/ianvs_terminal_core"
-      relative: true
-    source: path
+      path: "packages/ianvs_terminal_core"
+      ref: "2fbf85aae1c4db45231d675b251925e1edf0f9ad"
+      resolved-ref: "2fbf85aae1c4db45231d675b251925e1edf0f9ad"
+      url: "https://github.com/robinfai/ianvs-terminal.git"
+    source: git
     version: "0.1.0"
   io:
     dependency: transitive

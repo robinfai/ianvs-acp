@@ -545,10 +545,12 @@ void main() {
       final disposed = Completer<void>();
       final observer = runtime.events.listen((event) {
         if (event.status != 'ready' || disposed.isCompleted) return;
-        client.dispose().then(
-          (_) => disposed.complete(),
-          onError: (Object error, StackTrace stackTrace) =>
-              disposed.completeError(error, stackTrace),
+        unawaited(
+          client.dispose().then(
+            (_) => disposed.complete(),
+            onError: (Object error, StackTrace stackTrace) =>
+                disposed.completeError(error, stackTrace),
+          ),
         );
       });
       addTearDown(observer.cancel);
@@ -1289,6 +1291,15 @@ final class _ClientFakeNative implements IanvsAcpNativeApi {
     });
     return true;
   }
+
+  @override
+  bool forkSession(
+    Object runtime, {
+    required String requestId,
+    required String sessionId,
+    required String cwd,
+    required List<String> additionalDirectories,
+  }) => throw UnimplementedError();
 
   @override
   bool restoreSession(

@@ -444,8 +444,8 @@ bool _deepJsonEquals(Object? left, Object? right) =>
     jsonEncode(left) == jsonEncode(right);
 
 Map<String, Object?> _mergeConfigMapPreservingUnknown(
-  Map existing,
-  Map canonical,
+  Map<dynamic, dynamic> existing,
+  Map<dynamic, dynamic> canonical,
 ) {
   final merged = <String, Object?>{};
   for (final entry in existing.entries) {
@@ -537,7 +537,7 @@ Map<String, dynamic> _persistEditedConfig(
   final desiredMcp = desired['mcp_servers'];
   List<Object?>? mergedMcp;
   if (desiredMcp is List) {
-    final currentByName = <String, Map>{};
+    final currentByName = <String, Map<dynamic, dynamic>>{};
     if (currentMcp is List) {
       for (final item in currentMcp) {
         if (item is Map && item['name'] is String) {
@@ -639,7 +639,10 @@ Map<String, dynamic> _persistEditedConfig(
   return result;
 }
 
-Map<String, dynamic> _mergeSessionTemplateRaw(Map current, Map desired) {
+Map<String, dynamic> _mergeSessionTemplateRaw(
+  Map<dynamic, dynamic> current,
+  Map<dynamic, dynamic> desired,
+) {
   final result = _cloneJsonMap(Map<String, dynamic>.from(current));
   final currentPermissions = result['permissions'];
   final currentAssistant = _valueForAliases(result, const <String>[
@@ -735,8 +738,8 @@ Object? _withoutRetiredStorageFields(Object? storage) {
 }
 
 Map<String, dynamic> _mergeAgentRaw(
-  Map? current,
-  Map desired,
+  Map<dynamic, dynamic>? current,
+  Map<dynamic, dynamic> desired,
   AcpPermissionReviewAgentConfig review,
 ) {
   final result = current == null
@@ -776,7 +779,10 @@ Map<String, dynamic> _mergeAgentRaw(
   return result;
 }
 
-Map<String, dynamic> _mergeClientProvidersRaw(Map? current, Map desired) {
+Map<String, dynamic> _mergeClientProvidersRaw(
+  Map<dynamic, dynamic>? current,
+  Map<dynamic, dynamic> desired,
+) {
   final result = current == null
       ? <String, dynamic>{}
       : _cloneJsonMap(Map<String, dynamic>.from(current));
@@ -833,7 +839,7 @@ Map<String, dynamic> _mergeClientProvidersRaw(Map? current, Map desired) {
 void _mergeKnownAliasedObject(
   Map<String, dynamic> container,
   List<String> aliases,
-  Map desired,
+  Map<dynamic, dynamic> desired,
   List<String> managedKeys,
 ) {
   final current = _valueForAliases(
@@ -855,7 +861,7 @@ void _mergeKnownAliasedObject(
 
 void _mergeReviewLocation(
   Map<String, dynamic> container,
-  Map? desired, {
+  Map<dynamic, dynamic>? desired, {
   required bool allowNestedPermissions,
 }) {
   const reviewAliases = <String>[
@@ -888,7 +894,10 @@ void _mergeReviewLocation(
   }
 }
 
-Map<String, dynamic>? _mergeReviewRaw(Map? current, Map? desired) {
+Map<String, dynamic>? _mergeReviewRaw(
+  Map<dynamic, dynamic>? current,
+  Map<dynamic, dynamic>? desired,
+) {
   final result = current == null
       ? <String, dynamic>{}
       : _cloneJsonMap(Map<String, dynamic>.from(current));
@@ -929,7 +938,10 @@ Map<String, dynamic>? _mergeReviewRaw(Map? current, Map? desired) {
   return result.isEmpty ? null : result;
 }
 
-Map<String, dynamic> _mergeMcpRaw(Map? current, Map desired) {
+Map<String, dynamic> _mergeMcpRaw(
+  Map<dynamic, dynamic>? current,
+  Map<dynamic, dynamic> desired,
+) {
   final result = current == null
       ? <String, dynamic>{}
       : _cloneJsonMap(Map<String, dynamic>.from(current));
@@ -957,7 +969,7 @@ Map<String, dynamic> _mergeMcpRaw(Map? current, Map desired) {
 }
 
 Object? _valueForAliases(
-  Map container,
+  Map<dynamic, dynamic> container,
   List<String> aliases, {
   required String fieldName,
 }) {
@@ -1071,14 +1083,14 @@ Map<String, dynamic> _persistResolvedSecretReferences(
 }
 
 void _replaceInlineReviewSecrets(
-  Map container,
+  Map<dynamic, dynamic> container,
   McpServerConfig? resolvedServer,
 ) {
   final direct =
       container['review_agent'] ??
       container['reviewAgent'] ??
       container['approval_agent'];
-  Map? reviewRaw = direct is Map ? direct : null;
+  Map<dynamic, dynamic>? reviewRaw = direct is Map ? direct : null;
   if (reviewRaw == null) {
     final permissions = container['permissions'];
     if (permissions is Map) {
@@ -1104,7 +1116,7 @@ void _replaceInlineReviewSecrets(
 }
 
 void _replaceSecretMaps(
-  Map raw,
+  Map<dynamic, dynamic> raw,
   Map<String, String> env,
   Map<String, String> headers,
   Map<String, String> envRefs,

@@ -70,8 +70,8 @@ discover workspaces. Existing sessions are queried only after the user opens
 without replay. The [loading guide](docs/conversation_loading_architecture.md)
 describes those capability and cache decisions.
 For Git repositories, the workspace menu can create a worktree and start a new,
-empty ACP session there. This does not fork the source conversation: the local
-Rust ACP client does not implement `session/fork`.
+empty ACP session there. To branch an existing conversation, use the separate
+fork action when the connected agent advertises `sessionCapabilities.fork`.
 
 ## Configuration
 
@@ -151,14 +151,14 @@ is no parallel Flutter ACP transport. Stable HTTP/SSE MCP configuration is
 separate from remote ACP agent transport.
 
 The user-opened bottom shell and Agent-requested ACP terminals have independent
-handles and lifecycles. Remote ACP, `session/fork`, MCP-over-ACP, generic
+handles and lifecycles. Remote ACP, MCP-over-ACP, generic
 extensions, and live session-info/usage projection are unavailable in the local
 production runtime. See [Runtime architecture](docs/runtime_architecture.md)
 for ownership and [Product capabilities](docs/product_capabilities.md) for scope.
 
 The shared local ACP runtime is owned by
 [`ianvs_acp_runtime`](packages/ianvs_acp_runtime/README.md), including the Rust
-workspace, ABI v12 Dart bindings, and macOS build/signing scripts. Other desktop
+workspace, ABI v13 Dart bindings, and macOS build/signing scripts. Other desktop
 hosts can consume that package without the Shift application or chat UI.
 
 
@@ -168,9 +168,17 @@ The workspace now separates `ianvs_agent_core` (pure Dart content/contracts),
 `ianvs_acp_runtime` (Rust ACP + Dart FFI), `ianvs_agent_chat` (Flutter components),
 and optional `ianvs_mermaid` (native diagrams). See the
 [shared API and ownership contract](docs/architecture/shared-agent-contract.md).
-Native and Dart consumers must use matching ABI 12 / event schema 5 sources.
+Native and Dart consumers must use matching ABI 13 / event schema 5 sources.
 
-For reproducible sibling-source development, check out `ianvs-terminal` beside
-this repository at `2fbf85aae1c4db45231d675b251925e1edf0f9ad`. CI pins that
-revision too. Publish that Terminal commit before running remote ACP CI; the
-local refactor commits have not been pushed by this task.
+Run `flutter pub get` from a fresh checkout. Pub fetches the terminal core at
+the Git revision pinned in `pubspec.yaml`. To test local Terminal changes,
+add an untracked `pubspec_overrides.yaml` at the repository root:
+
+```yaml
+dependency_overrides:
+  ianvs_terminal_core:
+    path: ../ianvs-terminal/packages/ianvs_terminal_core
+```
+
+Historical review screenshots in `artifacts/` and `docs/` use Git LFS.
+Run `git lfs install` before cloning, or `git lfs pull` in an existing clone.

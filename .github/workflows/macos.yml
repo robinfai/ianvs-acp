@@ -32,14 +32,6 @@ jobs:
           persist-credentials: false
           path: ianvs-acp
 
-      - name: Check out sibling terminal core
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          repository: robinfai/ianvs-terminal
-          ref: 2fbf85aae1c4db45231d675b251925e1edf0f9ad
-          path: ianvs-terminal
-          persist-credentials: false
-
       - name: Install Flutter
         shell: bash
         run: |

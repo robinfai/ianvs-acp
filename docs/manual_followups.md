@@ -1,6 +1,6 @@
 # Manual follow-ups
 
-Updated: 2026-09-10. Runtime contract: FFI ABI v11.
+Updated: 2026-12-04. Runtime contract: FFI ABI v13 / event schema v5.
 
 This list contains only work that still requires a product decision, a real
 external service, or desktop interaction. Implemented runtime work belongs in
@@ -27,7 +27,7 @@ Acceptance when implemented:
 
 Status: hidden.
 
-Evaluate session fork, MCP-over-ACP, generic extension requests, and other
+Evaluate MCP-over-ACP, generic extension requests, and other
 experimental methods independently after their upstream contracts stabilize.
 Each feature needs a bounded typed Core command/event shape and must preserve
 one Rust authority for session state. The existing Git worktree plus new empty

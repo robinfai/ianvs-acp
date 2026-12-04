@@ -1307,6 +1307,8 @@ final class _RejectingBoundedImageDecoder implements BoundedImageDecoder {
 
 final class _WorkspaceHangingProcess implements Process {
   final Completer<int> _exitCode = Completer<int>();
+  // The process caller closes stdin through the IOSink.
+  // ignore: close_sinks
   final StreamController<List<int>> _stdinController =
       StreamController<List<int>>();
   int killCalls = 0;

@@ -59,9 +59,11 @@ class ChatSubmissionLedger {
     final completer = Completer<ChatSubmitResult>();
     _receipts[submission.id] = completer.future;
     // Register the receipt before invoking host code (which may reenter).
-    Future.sync(
-      admit,
-    ).then(completer.complete, onError: completer.completeError);
+    unawaited(
+      Future.sync(
+        admit,
+      ).then(completer.complete, onError: completer.completeError),
+    );
     return completer.future;
   }
 }

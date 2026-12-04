@@ -334,6 +334,7 @@ pub enum SessionStatus {
 pub enum CommandKind {
     StartAgent,
     CreateSession,
+    ForkSession,
     RestoreSession,
     ListSessions,
     CloseSession,
@@ -356,6 +357,8 @@ pub struct CapabilityProjection {
     pub protocol_version: u16,
     pub load_session: bool,
     pub list_sessions: bool,
+    #[serde(default)]
+    pub fork_session: bool,
     pub resume_session: bool,
     pub close_session: bool,
     pub delete_session: bool,

@@ -3,24 +3,25 @@ use agent_client_protocol::schema::v1::{
     AuthenticateResponse, AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate,
     CancelNotification, CloseSessionRequest, CloseSessionResponse, ConfigOptionUpdate,
     ContentBlock, ContentChunk, CreateTerminalRequest, DeleteSessionRequest, DeleteSessionResponse,
-    Implementation, InitializeRequest, InitializeResponse, KillTerminalRequest,
-    ListSessionsRequest, ListSessionsResponse, LoadSessionRequest, LoadSessionResponse,
-    LogoutCapabilities, LogoutRequest, LogoutResponse, McpCapabilities, McpServer,
-    NewSessionRequest, NewSessionResponse, PermissionOption, PermissionOptionKind,
+    ForkSessionRequest, ForkSessionResponse, Implementation, InitializeRequest, InitializeResponse,
+    KillTerminalRequest, ListSessionsRequest, ListSessionsResponse, LoadSessionRequest,
+    LoadSessionResponse, LogoutCapabilities, LogoutRequest, LogoutResponse, McpCapabilities,
+    McpServer, NewSessionRequest, NewSessionResponse, PermissionOption, PermissionOptionKind,
     PromptCapabilities, PromptRequest, PromptResponse, ReadTextFileRequest, ReleaseTerminalRequest,
     RequestPermissionOutcome, RequestPermissionRequest, ResumeSessionRequest,
     ResumeSessionResponse, SessionAdditionalDirectoriesCapabilities, SessionCapabilities,
     SessionCloseCapabilities, SessionConfigOption, SessionConfigOptionCategory,
-    SessionConfigSelectOption, SessionDeleteCapabilities, SessionInfo, SessionListCapabilities,
-    SessionMode, SessionModeState, SessionNotification, SessionResumeCapabilities, SessionUpdate,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeRequest,
-    SetSessionModeResponse, StopReason, TerminalOutputRequest, TextContent, ToolCallUpdate,
-    ToolCallUpdateFields, ToolKind, UnstructuredCommandInput, WaitForTerminalExitRequest,
-    WriteTextFileRequest,
+    SessionConfigSelectOption, SessionDeleteCapabilities, SessionForkCapabilities, SessionInfo,
+    SessionListCapabilities, SessionMode, SessionModeState, SessionNotification,
+    SessionResumeCapabilities, SessionUpdate, SetSessionConfigOptionRequest,
+    SetSessionConfigOptionResponse, SetSessionModeRequest, SetSessionModeResponse, StopReason,
+    TerminalOutputRequest, TextContent, ToolCallUpdate, ToolCallUpdateFields, ToolKind,
+    UnstructuredCommandInput, WaitForTerminalExitRequest, WriteTextFileRequest,
 };
 use agent_client_protocol::{Agent, Client, ConnectionTo, Stdio};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 #[derive(Clone)]
 struct FixtureSessionConfig {
@@ -40,7 +41,8 @@ impl Default for FixtureSessionConfig {
 }
 
 static FIXTURE_SESSION_CONFIG: OnceLock<Mutex<FixtureSessionConfig>> = OnceLock::new();
-static FIXTURE_PROMPT_CANCELLED: AtomicBool = AtomicBool::new(false);
+static ACTIVE_PROMPTS: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 static FIXTURE_SESSION_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn fixture_modes() -> SessionModeState {
@@ -78,8 +80,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .builder()
             .name("ianvs-fixture-agent")
             .on_receive_notification(
-                async move |_notification: CancelNotification, _connection| {
-                    FIXTURE_PROMPT_CANCELLED.store(true, Ordering::Release);
+                async move |notification: CancelNotification, _connection| {
+                    if let Some(signal) = ACTIVE_PROMPTS
+                        .lock()
+                        .unwrap()
+                        .get(&notification.session_id.to_string())
+                    {
+                        signal.store(true, Ordering::Release);
+                    }
                     Ok(())
                 },
                 agent_client_protocol::on_receive_notification!(),
@@ -156,6 +164,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     )
                                     .session_capabilities(
                                         SessionCapabilities::new()
+                                            .fork(SessionForkCapabilities::new())
                                             .list(SessionListCapabilities::new())
                                             .resume(SessionResumeCapabilities::new())
                                             .close(SessionCloseCapabilities::new())
@@ -184,6 +193,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         ))?;
                     }
                     result
+                },
+                agent_client_protocol::on_receive_request!(),
+            )
+            .on_receive_request(
+                async |request: ForkSessionRequest, responder, _connection| {
+                    if request.session_id.to_string() != "fixture-session"
+                        || !request.cwd.is_absolute()
+                    {
+                        return responder
+                            .respond_with_internal_error("invalid source session or workspace");
+                    }
+                    responder.respond(
+                        ForkSessionResponse::new("fixture-fork")
+                            .config_options(fixture_config_options()),
+                    )
                 },
                 agent_client_protocol::on_receive_request!(),
             )
@@ -347,7 +371,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .on_receive_request(
                 async move |request: PromptRequest, responder, connection: ConnectionTo<Client>| {
-                    FIXTURE_PROMPT_CANCELLED.store(false, Ordering::Release);
                     let session_id = request.session_id.clone();
                     if std::env::var("IANVS_FIXTURE_RESULT_META").as_deref() == Ok("1") {
                         let mut response = PromptResponse::new(StopReason::EndTurn);
@@ -376,6 +399,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             })
                             .collect::<Vec<_>>()
                             .join(",");
+                        let key = session_id.to_string();
+                        let cancelled = Arc::new(AtomicBool::new(false));
+                        ACTIVE_PROMPTS
+                            .lock()
+                            .unwrap()
+                            .insert(key.clone(), Arc::clone(&cancelled));
                         connection.send_notification(SessionNotification::new(
                             session_id,
                             SessionUpdate::AgentMessageChunk(ContentChunk::new(
@@ -383,11 +412,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             )),
                         ))?;
                         connection.spawn(async move {
-                            let stop_reason = if fixture_response_delay().await {
+                            let stop_reason = if fixture_response_delay(&cancelled).await {
                                 StopReason::Cancelled
                             } else {
                                 StopReason::EndTurn
                             };
+                            ACTIVE_PROMPTS.lock().unwrap().remove(&key);
                             responder.respond(PromptResponse::new(stop_reason))
                         })?;
                         return Ok(());
@@ -717,19 +747,19 @@ fn fail_once_if_requested() {
     }
 }
 
-async fn fixture_response_delay() -> bool {
+async fn fixture_response_delay(cancelled: &AtomicBool) -> bool {
     let milliseconds = std::env::var("IANVS_FIXTURE_RESPONSE_DELAY_MS")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
         .unwrap_or_default();
     let mut remaining = milliseconds;
     while remaining > 0 {
-        if FIXTURE_PROMPT_CANCELLED.load(Ordering::Acquire) {
+        if cancelled.load(Ordering::Acquire) {
             return true;
         }
         let slice = remaining.min(25);
         tokio::time::sleep(std::time::Duration::from_millis(slice)).await;
         remaining -= slice;
     }
-    FIXTURE_PROMPT_CANCELLED.load(Ordering::Acquire)
+    cancelled.load(Ordering::Acquire)
 }

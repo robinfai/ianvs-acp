@@ -5921,6 +5921,8 @@ class _ConcurrentPromptAgentClient extends FakeAgentClient {
   }) {
     lastPrompt = prompt;
     lastAttachments = attachments;
+    // cancelSession and dispose close the controllers stored in _promptEvents.
+    // ignore: close_sinks
     final events = StreamController<AgentEvent>();
     _promptEvents[sessionId] = events;
     return events.stream;

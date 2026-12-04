@@ -32,24 +32,28 @@ impl IanvsRuntime {
         }
     }
 
+    fn error_slot(&self) -> std::sync::MutexGuard<'_, Option<String>> {
+        self.last_error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     fn run(&self, operation: impl FnOnce(&RuntimeHandle) -> Result<(), String>) -> bool {
         let Some(runtime) = self.runtime.as_ref() else {
-            *self.last_error.lock().expect("last error mutex poisoned") =
-                Some("native runtime has been freed".to_string());
+            *self.error_slot() = Some("native runtime has been freed".to_string());
             return false;
         };
         match catch_unwind(AssertUnwindSafe(|| operation(runtime))) {
             Ok(Ok(())) => {
-                *self.last_error.lock().expect("last error mutex poisoned") = None;
+                *self.error_slot() = None;
                 true
             }
             Ok(Err(message)) => {
-                *self.last_error.lock().expect("last error mutex poisoned") = Some(message);
+                *self.error_slot() = Some(message);
                 false
             }
             Err(_) => {
-                *self.last_error.lock().expect("last error mutex poisoned") =
-                    Some("native runtime panicked".to_string());
+                *self.error_slot() = Some("native runtime panicked".to_string());
                 false
             }
         }
@@ -59,7 +63,7 @@ impl IanvsRuntime {
 /// ABI version for compatibility checks before any other call.
 #[unsafe(no_mangle)]
 pub extern "C" fn ianvs_acp_ffi_version() -> u32 {
-    12
+    13
 }
 
 /// Allocate a new, stopped runtime.
@@ -136,6 +140,39 @@ pub unsafe extern "C" fn ianvs_acp_create_session(
             .map_err(|error| format!("invalid additional directories: {error}"))?;
         handle
             .create_session(request_id, cwd, directories)
+            .map_err(|error| error.to_string())
+    })
+}
+
+/// Fork an existing session through an agent that advertises session/fork.
+///
+/// # Safety
+///
+/// All pointer arguments must remain valid for this call and string pointers
+/// must reference NUL-terminated UTF-8.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ianvs_acp_fork_session(
+    runtime: *mut IanvsRuntime,
+    request_id: *const c_char,
+    session_id: *const c_char,
+    cwd: *const c_char,
+    additional_directories_json: *const c_char,
+) -> bool {
+    let Some(runtime) = (unsafe { runtime.as_ref() }) else {
+        return false;
+    };
+    runtime.run(|handle| {
+        let directories_json =
+            unsafe { read_string(additional_directories_json, "additionalDirectoriesJson") }?;
+        let directories: Vec<String> = serde_json::from_str(&directories_json)
+            .map_err(|error| format!("invalid additional directories: {error}"))?;
+        handle
+            .fork_session(
+                unsafe { read_string(request_id, "requestId") }?,
+                unsafe { read_string(session_id, "sessionId") }?,
+                unsafe { read_string(cwd, "cwd") }?,
+                directories,
+            )
             .map_err(|error| error.to_string())
     })
 }
@@ -491,16 +528,28 @@ pub unsafe extern "C" fn ianvs_acp_poll_events(
     max_bytes: u64,
     timeout_ms: u32,
 ) -> *mut c_char {
-    const MAX_EVENTS: u32 = 4096;
-    const MAX_BYTES: u64 = 64 * 1024 * 1024;
     let Some(runtime) = (unsafe { runtime.as_ref() }) else {
         return ptr::null_mut();
     };
+    catch_unwind(AssertUnwindSafe(|| {
+        poll_events(runtime, max_events, max_bytes, timeout_ms)
+    }))
+    .unwrap_or_else(|_| {
+        *runtime.error_slot() = Some("native runtime panicked while polling events".to_owned());
+        ptr::null_mut()
+    })
+}
+
+fn poll_events(
+    runtime: &IanvsRuntime,
+    max_events: u32,
+    max_bytes: u64,
+    timeout_ms: u32,
+) -> *mut c_char {
+    const MAX_EVENTS: u32 = 4096;
+    const MAX_BYTES: u64 = 64 * 1024 * 1024;
     if max_events == 0 || max_events > MAX_EVENTS || max_bytes == 0 || max_bytes > MAX_BYTES {
-        *runtime
-            .last_error
-            .lock()
-            .expect("last error mutex poisoned") = Some(format!(
+        *runtime.error_slot() = Some(format!(
             "invalid event batch limits: maxEvents={max_events}, maxBytes={max_bytes}"
         ));
         return ptr::null_mut();
@@ -511,7 +560,7 @@ pub unsafe extern "C" fn ianvs_acp_poll_events(
     let mut pending = runtime
         .pending_event
         .lock()
-        .expect("pending event mutex poisoned");
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut encoded_events = Vec::<String>::new();
     let mut encoded_bytes = 2_u64;
     let mut has_more = false;
@@ -528,21 +577,14 @@ pub unsafe extern "C" fn ianvs_acp_poll_events(
             Ok(Some(event)) => event,
             Ok(None) => break,
             Err(error) => {
-                *runtime
-                    .last_error
-                    .lock()
-                    .expect("last error mutex poisoned") = Some(error.to_string());
+                *runtime.error_slot() = Some(error.to_string());
                 break;
             }
         };
         let encoded = match serde_json::to_string(&event) {
             Ok(encoded) => encoded,
             Err(error) => {
-                *runtime
-                    .last_error
-                    .lock()
-                    .expect("last error mutex poisoned") =
-                    Some(format!("failed to encode runtime event: {error}"));
+                *runtime.error_slot() = Some(format!("failed to encode runtime event: {error}"));
                 break;
             }
         };
@@ -581,10 +623,7 @@ pub unsafe extern "C" fn ianvs_acp_poll_events(
     } else {
         r#"],"hasMore":false}"#
     });
-    *runtime
-        .last_error
-        .lock()
-        .expect("last error mutex poisoned") = None;
+    *runtime.error_slot() = None;
     into_c_string(encoded)
 }
 
@@ -600,9 +639,7 @@ pub unsafe extern "C" fn ianvs_acp_last_error(runtime: *mut IanvsRuntime) -> *mu
         return ptr::null_mut();
     };
     runtime
-        .last_error
-        .lock()
-        .expect("last error mutex poisoned")
+        .error_slot()
         .clone()
         .map_or(ptr::null_mut(), into_c_string)
 }
@@ -634,4 +671,36 @@ unsafe fn read_string(pointer: *const c_char, name: &str) -> Result<String, Stri
 
 fn into_c_string(value: String) -> *mut c_char {
     CString::new(value).map_or(ptr::null_mut(), CString::into_raw)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn poisoned_adapter_slots_remain_accessible() {
+        let mut runtime = IanvsRuntime::new();
+        assert!(
+            catch_unwind(AssertUnwindSafe(|| {
+                let _error = runtime.last_error.lock().unwrap();
+                let _pending = runtime.pending_event.lock().unwrap();
+                panic!("poison both adapter slots");
+            }))
+            .is_err()
+        );
+        // SAFETY: the runtime lives through both calls and has one consumer.
+        unsafe {
+            assert!(ianvs_acp_poll_events(&raw mut runtime, 1, 1024, 0).is_null());
+            assert!(ianvs_acp_poll_events(&raw mut runtime, 0, 1024, 0).is_null());
+            let message = ianvs_acp_last_error(&raw mut runtime);
+            assert!(!message.is_null());
+            let message = CString::from_raw(message);
+            assert!(
+                message
+                    .to_str()
+                    .unwrap()
+                    .contains("invalid event batch limits")
+            );
+        }
+    }
 }

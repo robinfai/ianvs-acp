@@ -160,6 +160,8 @@ pub enum TerminalError {
     SessionHandleLimit(String),
     #[error("terminal working directory is not a directory: {0}")]
     InvalidWorkingDirectory(String),
+    #[error("terminal {0} state is unavailable after a panic")]
+    StatePoisoned(&'static str),
     #[error("terminal process failed: {0}")]
     Process(String),
     #[error(transparent)]
@@ -210,7 +212,7 @@ impl TerminalManager {
         let session_id = canonical_session_id(session_id)?;
         self.scopes
             .lock()
-            .expect("terminal scope mutex poisoned")
+            .map_err(|_| TerminalError::StatePoisoned("scope"))?
             .insert(session_id, scope);
         Ok(())
     }
@@ -222,13 +224,13 @@ impl TerminalManager {
         let _admission = self
             .admission
             .lock()
-            .expect("terminal admission mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("admission"))?;
         validate_spec(&spec)?;
         self.require_capacity(&spec.session_id)?;
         let scope = self
             .scopes
             .lock()
-            .expect("terminal scope mutex poisoned")
+            .map_err(|_| TerminalError::StatePoisoned("scope"))?
             .get(&spec.session_id)
             .cloned()
             .ok_or_else(|| TerminalError::UnknownSession(spec.session_id.clone()))?;
@@ -250,7 +252,7 @@ impl TerminalManager {
         let approval_id = Uuid::new_v4().to_string();
         self.pending
             .lock()
-            .expect("terminal pending mutex poisoned")
+            .map_err(|_| TerminalError::StatePoisoned("pending"))?
             .insert(approval_id.clone(), PreparedTerminalCreate { spec, cwd });
         Ok(TerminalApproval {
             approval_id,
@@ -265,7 +267,7 @@ impl TerminalManager {
         let _admission = self
             .admission
             .lock()
-            .expect("terminal admission mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("admission"))?;
         let prepared = self.take_pending(approval_id)?;
         self.spawn(prepared)
     }
@@ -274,7 +276,7 @@ impl TerminalManager {
         let _admission = self
             .admission
             .lock()
-            .expect("terminal admission mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("admission"))?;
         self.take_pending(approval_id)?;
         Ok(())
     }
@@ -287,7 +289,7 @@ impl TerminalManager {
         let terminals = self
             .terminals
             .lock()
-            .expect("terminal registry mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("registry"))?;
         let terminal = terminal_for_session(&terminals, session_id, terminal_id)?;
         Ok(terminal.snapshot())
     }
@@ -301,7 +303,7 @@ impl TerminalManager {
             let terminals = self
                 .terminals
                 .lock()
-                .expect("terminal registry mutex poisoned");
+                .map_err(|_| TerminalError::StatePoisoned("registry"))?;
             let terminal = terminal_for_session(&terminals, session_id, terminal_id)?;
             (Arc::clone(&terminal.exit), Arc::clone(&terminal.output))
         };
@@ -311,7 +313,7 @@ impl TerminalManager {
                 exit_state
                     .value
                     .lock()
-                    .expect("terminal exit mutex poisoned")
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .clone()
             };
             if let Some(exit) = exit {
@@ -326,7 +328,7 @@ impl TerminalManager {
         let terminals = self
             .terminals
             .lock()
-            .expect("terminal registry mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("registry"))?;
         let terminal = terminal_for_session(&terminals, session_id, terminal_id)?;
         terminal.kill_if_running()
     }
@@ -335,12 +337,12 @@ impl TerminalManager {
         let _admission = self
             .admission
             .lock()
-            .expect("terminal admission mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("admission"))?;
         let terminal = {
             let mut terminals = self
                 .terminals
                 .lock()
-                .expect("terminal registry mutex poisoned");
+                .map_err(|_| TerminalError::StatePoisoned("registry"))?;
             let terminal = terminal_for_session(&terminals, session_id, terminal_id)?;
             terminal.released.store(true, Ordering::Release);
             terminals
@@ -360,12 +362,12 @@ impl TerminalManager {
         let session_id = canonical_session_id(session_id)?;
         self.scopes
             .lock()
-            .expect("terminal scope mutex poisoned")
+            .map_err(|_| TerminalError::StatePoisoned("scope"))?
             .remove(&session_id);
         let terminal_ids = self
             .terminals
             .lock()
-            .expect("terminal registry mutex poisoned")
+            .map_err(|_| TerminalError::StatePoisoned("registry"))?
             .iter()
             .filter(|(_, terminal)| terminal.session_id == session_id)
             .map(|(terminal_id, _)| terminal_id.clone())
@@ -379,7 +381,7 @@ impl TerminalManager {
     fn take_pending(&self, approval_id: &str) -> Result<PreparedTerminalCreate, TerminalError> {
         self.pending
             .lock()
-            .expect("terminal pending mutex poisoned")
+            .map_err(|_| TerminalError::StatePoisoned("pending"))?
             .remove(approval_id)
             .ok_or_else(|| TerminalError::UnknownApproval(approval_id.to_string()))
     }
@@ -423,7 +425,7 @@ impl TerminalManager {
         let exit = Arc::new(ExitState::default());
         let released = Arc::new(AtomicBool::new(false));
         let listener_gate = Arc::new(ListenerGate::default());
-        let killer = child.clone_killer();
+        let mut killer = child.clone_killer();
         if let Err(error) = spawn_output_reader(
             reader,
             Arc::clone(&output),
@@ -449,22 +451,27 @@ impl TerminalManager {
         ) {
             released.store(true, Ordering::Release);
             listener_gate.open();
+            let _ = killer.kill();
             return Err(error);
         }
-        self.terminals
-            .lock()
-            .expect("terminal registry mutex poisoned")
-            .insert(
-                terminal_id.clone(),
-                ManagedTerminal {
-                    session_id: prepared.spec.session_id.clone(),
-                    _master: pair.master,
-                    killer: Mutex::new(killer),
-                    output,
-                    exit,
-                    released,
-                },
-            );
+        let Ok(mut terminals) = self.terminals.lock() else {
+            released.store(true, Ordering::Release);
+            listener_gate.open();
+            let _ = killer.kill();
+            return Err(TerminalError::StatePoisoned("registry"));
+        };
+        terminals.insert(
+            terminal_id.clone(),
+            ManagedTerminal {
+                session_id: prepared.spec.session_id.clone(),
+                _master: pair.master,
+                killer: Mutex::new(killer),
+                output,
+                exit,
+                released,
+            },
+        );
+        drop(terminals);
         (self.listener)(TerminalRuntimeEvent::Attached {
             session_id: prepared.spec.session_id,
             terminal_id: terminal_id.clone(),
@@ -479,7 +486,7 @@ impl TerminalManager {
         let terminals = self
             .terminals
             .lock()
-            .expect("terminal registry mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("registry"))?;
         if terminals.len() >= self.config.max_active_handles {
             return Err(TerminalError::GlobalHandleLimit);
         }
@@ -490,7 +497,7 @@ impl TerminalManager {
         let pending = self
             .pending
             .lock()
-            .expect("terminal pending mutex poisoned");
+            .map_err(|_| TerminalError::StatePoisoned("pending"))?;
         let pending_session_count = pending
             .values()
             .filter(|prepared| prepared.spec.session_id == session_id)
@@ -525,13 +532,13 @@ impl ManagedTerminal {
             .output
             .buffer
             .lock()
-            .expect("terminal output mutex poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .snapshot();
         let exit = self
             .exit
             .value
             .lock()
-            .expect("terminal exit mutex poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         TerminalOutputSnapshot {
             output,
@@ -543,7 +550,7 @@ impl ManagedTerminal {
     fn kill(&self) -> Result<(), TerminalError> {
         self.killer
             .lock()
-            .expect("terminal killer mutex poisoned")
+            .map_err(|_| TerminalError::StatePoisoned("killer"))?
             .kill()
             .map_err(|error| TerminalError::Process(error.to_string()))
     }
@@ -553,7 +560,7 @@ impl ManagedTerminal {
             .exit
             .value
             .lock()
-            .expect("terminal exit mutex poisoned")
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .is_none()
         {
             self.kill()?;
@@ -594,17 +601,23 @@ struct ListenerGate {
 
 impl ListenerGate {
     fn wait(&self) {
-        let mut open = self.open.lock().expect("terminal listener gate poisoned");
+        let mut open = self
+            .open
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         while !*open {
             open = self
                 .notify
                 .wait(open)
-                .expect("terminal listener gate poisoned");
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
     }
 
     fn open(&self) {
-        *self.open.lock().expect("terminal listener gate poisoned") = true;
+        *self
+            .open
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
         self.notify.notify_all();
     }
 }
@@ -781,7 +794,7 @@ fn spawn_output_reader(
                 output
                     .buffer
                     .lock()
-                    .expect("terminal output mutex poisoned")
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .append(&chunk[..count]);
                 listener_gate.wait();
                 if !released.load(Ordering::Acquire) {
@@ -842,7 +855,7 @@ fn spawn_child_waiter(
             *exit_state
                 .value
                 .lock()
-                .expect("terminal exit mutex poisoned") = Some(exit);
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(exit);
             exit_state.notify.notify_waiters();
         })
         .map(|_| ())

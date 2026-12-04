@@ -129,6 +129,7 @@ _ianvs_acp_create_session
 _ianvs_acp_delete_session
 _ianvs_acp_dispose
 _ianvs_acp_ffi_version
+_ianvs_acp_fork_session
 _ianvs_acp_last_error
 _ianvs_acp_list_sessions
 _ianvs_acp_logout

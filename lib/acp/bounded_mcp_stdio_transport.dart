@@ -299,14 +299,15 @@ final class BoundedMcpStdioTransport implements mcp.Transport {
     final process = _process;
     if (process != null) await _stopProcess(process);
 
-    final stdout = _stdoutSubscription;
-    final stderr = _stderrSubscription;
+    final cancellations = <Future<void>>[
+      if (_stdoutSubscription != null)
+        _stdoutSubscription!.cancel().catchError((Object _) {}),
+      if (_stderrSubscription != null)
+        _stderrSubscription!.cancel().catchError((Object _) {}),
+    ];
     _stdoutSubscription = null;
     _stderrSubscription = null;
-    await Future.wait<void>(<Future<void>>[
-      if (stdout != null) stdout.cancel().catchError((Object _) {}),
-      if (stderr != null) stderr.cancel().catchError((Object _) {}),
-    ]);
+    await Future.wait(cancellations);
     _process = null;
     _stdoutLine.clear();
     _stdoutLineBytes = 0;

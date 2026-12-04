@@ -533,6 +533,15 @@ final class _FakeNativeApi implements IanvsAcpNativeApi {
   }) => true;
 
   @override
+  bool forkSession(
+    Object runtime, {
+    required String requestId,
+    required String sessionId,
+    required String cwd,
+    required List<String> additionalDirectories,
+  }) => throw UnimplementedError();
+
+  @override
   bool restoreSession(
     Object runtime, {
     required String requestId,

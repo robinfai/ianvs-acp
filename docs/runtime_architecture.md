@@ -1,6 +1,6 @@
 # Runtime architecture
 
-Updated: 2026-09-10. Runtime contract: FFI ABI v11.
+Updated: 2026-12-04. Runtime contract: FFI ABI v13 / event schema v5.
 
 ianvs is a workspace-oriented ACP desktop client. The production ACP path has
 one protocol authority: Flutter presents workspaces and sessions, while Rust
@@ -43,7 +43,7 @@ available for an explicit session restore. Disposing the runtime still ends the
 worker and releases its subprocess resources.
 
 The saved `filesystem.allow_read_outside_workspace` field reaches Rust through
-`allowFilesystemReadOutsideWorkspace` in the ABI v11 launch DTO. Only the enabled
+`allowFilesystemReadOutsideWorkspace` in the launch DTO (introduced in ABI v11). Only the enabled
 text reader may use that explicit policy to resolve a canonical file outside
 session roots. It retains permission settlement, regular-file/UTF-8/byte limits,
 and revalidation of the approved path and file identity. Writes, terminal
@@ -70,8 +70,8 @@ known sessions inside them. It does not scan Agent catalogs to derive the
 workspace list. `session/list` runs only from the explicit resume flow.
 
 The local Rust client creates, lists, loads/resumes, closes, and deletes sessions
-according to its own support and the negotiated Agent capability. It does not
-implement `session/fork`; Flutter must not infer support from the Agent alone.
+according to its own support and the negotiated Agent capability. Rust also sends the optional
+`session/fork` request when negotiated and registers its returned session ID.
 For Git workspaces, the application can create a worktree and then create a new,
 empty session in that directory. That application workflow neither copies nor
 forks conversation history.
@@ -165,7 +165,7 @@ events. Paths, per-store capacity, and maintenance timing are defined in
 
 The macOS build compiles `ianvs-acp-core` into
 `libianvs_acp_ffi.dylib` and embeds that library in the app bundle. There is no
-separate background ACP execution host. The Dart host requires ABI v11 so an
+separate background ACP execution host. The Dart host requires ABI v13 so an
 older native library cannot silently ignore the outside-workspace read policy.
 
 Run `./tool/verify_rust_runtime.sh` to test the Rust workspace, ABI, and Dart
@@ -178,7 +178,7 @@ The canonical Rust core/FFI and UI-independent Dart bindings live in
 [`packages/ianvs_acp_runtime`](../packages/ianvs_acp_runtime/README.md). The app
 consumes this package; root `rust` and `lib/rust` preserve compatibility for existing
 commands and imports. Package consumers receive all native sources and build
-scripts together, with ABI v12 and event schema v5.
+scripts together, with ABI v13 and event schema v5.
 
 
 ## Shared packages (2026-10-28)

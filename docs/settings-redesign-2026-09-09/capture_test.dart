@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:ianvs_design/ianvs_design.dart';
@@ -98,9 +99,11 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Close'));
     await tester.pumpAndSettle();
     final context = tester.element(find.byType(Scaffold).first);
-    showDialog<void>(
-      context: context,
-      builder: (_) => SessionSettingsDialog(controller: controller),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => SessionSettingsDialog(controller: controller),
+      ),
     );
     await tester.pumpAndSettle();
     await capture('08-session-settings');

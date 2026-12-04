@@ -922,7 +922,7 @@ final class ChatStructuredUpdateGuard {
       return length;
     }
 
-    List<Object?> snapshotList(List list) {
+    List<Object?> snapshotList(List<dynamic> list) {
       final Iterator<Object?> iterator;
       try {
         iterator = list.iterator;
@@ -961,7 +961,7 @@ final class ChatStructuredUpdateGuard {
       }
     }
 
-    List<MapEntry<String, Object?>> snapshotMap(Map map) {
+    List<MapEntry<String, Object?>> snapshotMap(Map<dynamic, dynamic> map) {
       final Iterator<MapEntry<Object?, Object?>> iterator;
       try {
         iterator = map.entries.cast<MapEntry<Object?, Object?>>().iterator;
@@ -1895,7 +1895,7 @@ final class _StructuredMetadataListExitFrame extends _StructuredMetadataFrame {
     required this.assign,
   });
 
-  final List source;
+  final List<dynamic> source;
   final List<Object?> copy;
   final void Function(Object? value) assign;
 }
@@ -1907,7 +1907,7 @@ final class _StructuredMetadataMapExitFrame extends _StructuredMetadataFrame {
     required this.assign,
   });
 
-  final Map source;
+  final Map<dynamic, dynamic> source;
   final Map<String, Object?> copy;
   final void Function(Object? value) assign;
 }

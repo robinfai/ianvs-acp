@@ -28,7 +28,7 @@ void main() {
 
       expect(
         prepared.resolved.mcpServers.single.toRuntimeJson()['headers'],
-        [],
+        <Object?>[],
       );
     },
   );

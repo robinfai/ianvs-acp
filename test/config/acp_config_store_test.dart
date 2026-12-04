@@ -763,8 +763,14 @@ void main() {
       final raw = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       expect(raw['unknown'], 'kept');
       expect(raw['additional_directories'], ['/workspace/extra']);
-      expect(raw['agent_servers'], containsPair('Configured', isA<Map>()));
-      expect(raw['agent_servers'], containsPair('Codex', isA<Map>()));
+      expect(
+        raw['agent_servers'],
+        containsPair('Configured', isA<Map<dynamic, dynamic>>()),
+      );
+      expect(
+        raw['agent_servers'],
+        containsPair('Codex', isA<Map<dynamic, dynamic>>()),
+      );
     },
   );
 }

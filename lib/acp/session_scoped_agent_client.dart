@@ -286,6 +286,11 @@ final class SessionScopedAgentClientPool {
     if (_activePromptOwners.containsKey(sessionId)) {
       throw StateError('Session $sessionId already has an active prompt.');
     }
+    if (!_client.supportsConcurrentPrompts &&
+        (_activePromptOwners.isNotEmpty ||
+            _sessionOperationOwners.isNotEmpty)) {
+      throw StateError('This client already has an active session operation.');
+    }
     _activePromptOwners[sessionId] = lease;
   }
 
@@ -1268,11 +1273,11 @@ final class _SessionScopedAgentClient
     // a prompt running in another conversation view.
     try {
       _pool._claimSessionIfUnowned(this, normalizedSessionId);
+      _pool._beginPrompt(this, normalizedSessionId);
     } on Object catch (error, stackTrace) {
       return Stream<AgentEvent>.error(error, stackTrace);
     }
     try {
-      _pool._beginPrompt(this, normalizedSessionId);
       final events = _client.sendPrompt(
         sessionId: normalizedSessionId,
         prompt: prompt,
@@ -1309,11 +1314,14 @@ final class _SessionScopedAgentClient
         StateError('Session $normalizedSessionId is not owned by this lease.'),
       );
     }
-    return _runOwnedSessionOperation(
-      normalizedSessionId,
-      () => _client.cancelSession(sessionId: normalizedSessionId),
-      allowActivePrompt: true,
-    );
+    return _runOwnedSessionOperation(normalizedSessionId, () async {
+      if (!_client.supportsConcurrentPrompts &&
+          _pool._activePromptOwners.isNotEmpty &&
+          !_pool._activePromptOwners.containsKey(normalizedSessionId)) {
+        return;
+      }
+      await _client.cancelSession(sessionId: normalizedSessionId);
+    }, allowActivePrompt: true);
   }
 
   @override

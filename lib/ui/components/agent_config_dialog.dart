@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -254,7 +255,7 @@ class _AgentConfigDialogState extends State<AgentConfigDialog> {
     }
     if (_assistantEnabled && _assistantAgentName?.trim().isNotEmpty == true) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _loadAssistantAgentModels(_assistantAgentName);
+        unawaited(_loadAssistantAgentModels(_assistantAgentName));
       });
     }
   }
@@ -589,7 +590,9 @@ class _AgentConfigDialogState extends State<AgentConfigDialog> {
                   _assistantModelsLoading = false;
                 }
               });
-              if (value) _loadAssistantAgentModels(_assistantAgentName);
+              if (value) {
+                unawaited(_loadAssistantAgentModels(_assistantAgentName));
+              }
             },
           ),
           if (_assistantEnabled) ...[
@@ -616,7 +619,7 @@ class _AgentConfigDialogState extends State<AgentConfigDialog> {
                     _assistantModelsError = null;
                     _assistantValidationStatus = null;
                   });
-                  _loadAssistantAgentModels(value);
+                  unawaited(_loadAssistantAgentModels(value));
                 },
               ),
             ),
@@ -1860,7 +1863,7 @@ Set<String> _dirtyNameValueKeys(List<_NameValueControllers> controllers) {
 }
 
 List<_NameValueControllers> _nameValueControllersFromList(
-  List raw, {
+  List<dynamic> raw, {
   Set<String> initiallyDirtyKeys = const <String>{},
 }) {
   return [

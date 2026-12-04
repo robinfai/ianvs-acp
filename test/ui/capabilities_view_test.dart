@@ -39,7 +39,10 @@ void main() {
       ),
       rawAgentCapabilities: {
         'loadSession': true,
-        'sessionCapabilities': {'list': {}, 'close': {}},
+        'sessionCapabilities': {
+          'list': <String, Object?>{},
+          'close': <String, Object?>{},
+        },
       },
       authMethods: [],
       agentInfo: {'name': 'Example Agent', 'version': '2.0.0'},

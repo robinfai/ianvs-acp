@@ -1722,7 +1722,10 @@ class McpServerConfig {
     return json;
   }
 
-  factory McpServerConfig.fromJson({required int index, required Map json}) {
+  factory McpServerConfig.fromJson({
+    required int index,
+    required Map<dynamic, dynamic> json,
+  }) {
     final raw = _jsonMap(json, fieldName: 'mcp_servers[$index]');
     final explicitEnvKeys = Set<String>.unmodifiable(
       _runtimeSecretMap(raw['env']).keys,
@@ -1997,7 +2000,11 @@ AcpPermissionReviewAgentConfig _mergedPermissionReviewAgent(
   );
 }
 
-Object? _aliasedValue(Map map, List<String> keys, {required String fieldName}) {
+Object? _aliasedValue(
+  Map<dynamic, dynamic> map,
+  List<String> keys, {
+  required String fieldName,
+}) {
   final present = <String>[
     for (final key in keys)
       if (map.containsKey(key)) key,
@@ -2293,7 +2300,10 @@ List<String> _additionalDirectories(Object? value) {
   return List.unmodifiable(directories);
 }
 
-Map<String, dynamic> _jsonMap(Map raw, {required String fieldName}) {
+Map<String, dynamic> _jsonMap(
+  Map<dynamic, dynamic> raw, {
+  required String fieldName,
+}) {
   final result = <String, dynamic>{};
   for (final entry in raw.entries) {
     final key = entry.key;
